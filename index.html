@@ -1,32 +1,170 @@
 <!DOCTYPE html>
-
 <html lang="en">
 <head>
-    <meta charset="UTF-8"/>
-    
+    <meta charset="UTF-8" />
     <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
 
+        body {
+            width: 100vw;
+            height: 100vh;
+            background-color: #0b0b0e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
+        }
+
+        .container {
+            position: relative;
+            /* Scales cleanly to any Kraken screen resolution */
+            width: 75vmin;
+            height: 75vmin;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        svg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            /* Starts the progress ring at 12 o'clock */
+            transform: rotate(-90deg);
+        }
+
+        circle {
+            fill: none;
+            stroke-width: 12;
+            stroke-linecap: round;
+        }
+
+        .ring-bg {
+            stroke: rgba(255, 255, 255, 0.15);
+        }
+
+        .ring-progress {
+            stroke: #e2e8f0;
+            transition: stroke-dashoffset 0.5s ease-out;
+        }
+
+        /* Rotating wrapper that positions the tip dot */
+        .dot-wrapper {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s ease-out;
+        }
+
+        .tip-dot {
+            position: absolute;
+            /* Centered vertically on the stroke path */
+            top: calc(10% - 9px);
+            left: 50%;
+            transform: translateX(-50%);
+            width: 18px;
+            height: 18px;
+            background-color: #60a5fa;
+            border-radius: 50%;
+            box-shadow: 0 0 12px #60a5fa;
+        }
+
+        .center-content {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+            margin-top: 8%;
+        }
+
+        .sprite {
+            width: 34vmin;
+            height: 34vmin;
+            object-fit: contain;
+            /* Keeps pixel art sharp */
+            image-rendering: pixelated;
+        }
+
+        .temp-text {
+            color: #ffffff;
+            font-size: 11vmin;
+            font-weight: 800;
+            margin-top: -2vmin;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+        }
     </style>
-
 </head>
 
+
 <body>
-    <div>CPU Temp</div>
-    <div id="cpu-temp">--°C</div>
 
-</body>
+    <div class="container">
+        <!-- SVG Ring (viewBox 200x200, radius 80 = 10% inset on all sides) -->
+        <svg viewBox="0 0 200 200">
+            <circle class="ring-bg" cx="100" cy="100" r="80" />
+            <circle class="ring-progress" id="progress-ring" cx="100" cy="100" r="80" />
+        </svg>
 
-<script>
-    window.nzxt = {
-        v1: {
+        <!-- Glowing Dot on the Ring's Tip -->
+        <div class="dot-wrapper" id="dot-wrapper">
+            <div class="tip-dot"></div>
+        </div>
+
+        <!-- Center GIF & Temperature -->
+        <div class="center-content">
+            <img class="sprite" src="YOUR_GIF_OR_PNG_URL_HERE" alt="Center Sprite" />
+            <div class="temp-text" id="temp-display">54°</div>
+        </div>
+    </div>
+
+    <script>
+        const ring = document.getElementById('progress-ring');
+        const dotWrapper = document.getElementById('dot-wrapper');
+        const tempDisplay = document.getElementById('temp-display');
+
+        const radius = 80;
+        const circumference = 2 * Math.PI * radius;
+
+        ring.style.strokeDasharray = `${circumference} ${circumference}`;
+        ring.style.strokeDashoffset = circumference;
+
+        // Maps temperature (e.g., 30°C to 95°C) to 0% - 100% ring fill
+        function updateRing(tempCelsius) {
+            const minTemp = 30;
+            const maxTemp = 95;
+            const clamped = Math.min(Math.max(tempCelsius, minTemp), maxTemp);
+            const percent = (clamped - minTemp) / (maxTemp - minTemp);
+
+            const offset = circumference - (percent * circumference);
+            ring.style.strokeDashoffset = offset;
+
+            // Rotate the tip dot to match the arc's end angle
+            const degrees = percent * 360;
+            dotWrapper.style.transform = `rotate(${degrees}deg)`;
+
+            tempDisplay.textContent = `${Math.round(tempCelsius)}°`;
+        }
+
+        // Set initial preview value (matches the 54° in your photo)
+        updateRing(54);
+
+        // Connect to live NZXT CAM data
+        window.nzxt = {
+            v1: {
             onMonitoringDataUpdate: (data) => {
-                const { cpus } = data;
-                if (cpus && cpus.length > 0) {
-                    const temp = Math.round(cpus[0].temprature);
-                    document.getElementById('cpu-temp').textContent = `${temp}°C`;
+                if (data.cpus && data.cpus.length > 0) {
+                    updateRing(data.cpus[0].temperature);
                 }
             }
         }
-    }
-</script>
+    };
+    </script>
+</body>
 </html>
